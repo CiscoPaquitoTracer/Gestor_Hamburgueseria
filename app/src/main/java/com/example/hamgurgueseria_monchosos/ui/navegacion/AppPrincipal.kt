@@ -14,10 +14,12 @@ import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Inventory2
+import androidx.compose.material.icons.filled.Payments
 import androidx.compose.material.icons.filled.RestaurantMenu
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inventory2
+import androidx.compose.material.icons.outlined.Payments
 import androidx.compose.material.icons.outlined.RestaurantMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -45,11 +47,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.hamgurgueseria_monchosos.auth.Usuario
 import com.example.hamgurgueseria_monchosos.data.InventarioRepository
+import com.example.hamgurgueseria_monchosos.data.gastos.GastosRepository
 import com.example.hamgurgueseria_monchosos.data.menu.MenuRepository
 import com.example.hamgurgueseria_monchosos.data.pedidos.PedidosRepository
 import com.example.hamgurgueseria_monchosos.data.pronostico.PronosticoRepository
 import com.example.hamgurgueseria_monchosos.data.resumen.ResumenRepository
 import com.example.hamgurgueseria_monchosos.ui.comun.ActualizarPeriodicamente
+import com.example.hamgurgueseria_monchosos.ui.gastos.GastosScreen
+import com.example.hamgurgueseria_monchosos.ui.gastos.GastosViewModel
 import com.example.hamgurgueseria_monchosos.ui.inicio.InicioScreen
 import com.example.hamgurgueseria_monchosos.ui.inicio.PronosticoViewModel
 import com.example.hamgurgueseria_monchosos.ui.inventario.InventarioScreen
@@ -72,6 +77,7 @@ private enum class Seccion(val ruta: String, val titulo: String, val icono: Imag
     INICIO("inicio", "Inicio", Icons.Outlined.Home, Icons.Filled.Home),
     PEDIDOS("pedidos", "Pedidos", Icons.AutoMirrored.Outlined.ReceiptLong, Icons.AutoMirrored.Filled.ReceiptLong),
     RESUMEN("resumen", "Resumen", Icons.Outlined.BarChart, Icons.Filled.BarChart),
+    GASTOS("gastos", "Gastos", Icons.Outlined.Payments, Icons.Filled.Payments),
     INVENTARIO("inventario", "Inventario", Icons.Outlined.Inventory2, Icons.Filled.Inventory2),
     MENU("menu", "Menú", Icons.Outlined.RestaurantMenu, Icons.Filled.RestaurantMenu),
 }
@@ -94,6 +100,7 @@ fun AppPrincipal(
     menu: MenuRepository,
     pronostico: PronosticoRepository,
     resumen: ResumenRepository,
+    gastos: GastosRepository,
     onCerrarSesion: () -> Unit,
 ) {
     val nav = rememberNavController()
@@ -108,6 +115,7 @@ fun AppPrincipal(
     val menuVm: MenuViewModel = viewModel { MenuViewModel(menu) }
     val pronosticoVm: PronosticoViewModel = viewModel { PronosticoViewModel(pronostico) }
     val resumenVm: ResumenViewModel = viewModel { ResumenViewModel(resumen) }
+    val gastosVm: GastosViewModel = viewModel { GastosViewModel(gastos) }
     PedirPermisoNotificaciones()
     // Precios del menú al día en toda la app (los cambia el otro teléfono también).
     ActualizarPeriodicamente(cadaMs = 120_000) { menuVm.refrescar() }
@@ -173,6 +181,7 @@ fun AppPrincipal(
                 )
             }
             composable(Seccion.RESUMEN.ruta) { ResumenScreen(resumenVm) }
+            composable(Seccion.GASTOS.ruta) { GastosScreen(gastosVm) }
             composable(Seccion.INVENTARIO.ruta) { InventarioScreen(inventarioVm) }
             composable(Seccion.MENU.ruta) { MenuScreen(menuVm) }
 
