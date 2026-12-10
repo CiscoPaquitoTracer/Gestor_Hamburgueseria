@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.hamgurgueseria_monchosos.auth.Sesion
 import com.example.hamgurgueseria_monchosos.avisos.AvisoReabastoWorker
 import com.example.hamgurgueseria_monchosos.data.InventarioRepository
+import com.example.hamgurgueseria_monchosos.data.gastos.GastosRepository
 import com.example.hamgurgueseria_monchosos.data.menu.MenuRepository
 import com.example.hamgurgueseria_monchosos.data.pedidos.PedidosRepository
 import com.example.hamgurgueseria_monchosos.data.pronostico.PronosticoRepository
@@ -20,6 +21,7 @@ class HamburgueseriaApp : Application() {
     val menu by lazy { MenuRepository(supabase) }
     val pronostico by lazy { PronosticoRepository(supabase) }
     val resumen by lazy { ResumenRepository(supabase) }
+    val gastos by lazy { GastosRepository(supabase, resumen) }
 
     override fun onCreate() {
         super.onCreate()

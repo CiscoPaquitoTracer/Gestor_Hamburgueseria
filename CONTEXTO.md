@@ -16,7 +16,7 @@ App Android para administrar una hamburguesería pequeña. Este documento explic
 
 ## 2. Qué hace hoy
 
-Barra inferior: **Inicio · Pedidos · Resumen · Inventario · Menú**.
+Barra inferior: **Inicio · Pedidos · Resumen · Gastos · Inventario · Menú**.
 
 | Pantalla | Qué hace |
 |---|---|
@@ -24,6 +24,7 @@ Barra inferior: **Inicio · Pedidos · Resumen · Inventario · Menú**.
 | Inicio | Ventas, pedidos y cobrado de **hoy** (se reinicia a medianoche); tarjeta de **pronóstico** (próximo fin de semana o festivo, productos esperados y qué comprar); inventario por agotarse. |
 | Pedidos | Lista con filtros **Por cobrar** (por defecto, solo los no pagados) · Hoy · Todos (últimos 300). Editor con el menú real (combos, tamaños, sabores, notas, entrega a domicilio), detalle, cobro con pagos divididos (efectivo, transferencia, tarjeta) y cálculo de cambio. |
 | Resumen | Resumen **del mes** con ◀ ▶: vendido y comparación con el mes anterior, pedidos, promedio por pedido, días abiertos, cobrado por método, por cobrar, descuentos, **ganancia estimada** (ventas − costo de lo vendido − gastos), 5 más vendidos y promedio por día de la semana. Incluye los meses importados del Excel (estimados con precios actuales). |
+| Gastos | Gastos **del mes** con ◀ ▶: lo cobrado menos los gastos, cuánto queda **en caja** (efectivo) y **en la cuenta** (transferencia y tarjeta), total por categoría y lista por día. Registrar (solo en el mes en curso), corregir y eliminar gastos; avisa si un gasto es mayor a lo que queda con ese método de pago, pero lo deja registrar. |
 | Inventario | Insumos agrupados por sección (carnes, lácteos, panes, verduras, aderezos y salsas, abarrotes, bebidas, desechables, otros), por kg, litro o pieza; alta, edición, baja; botones − / +; aviso de stock mínimo. Cada venta **descuenta los insumos según la receta** (cancelar un pedido los devuelve). |
 | Menú | Cambiar **precios** y marcar productos/tamaños como **no disponibles** (dejan de aparecer al tomar pedidos). Los pedidos ya hechos conservan su precio; cada cambio queda en `historial_precios`. |
 | Notificación | Diario a las 10:00 (WorkManager): si mañana o pasado empieza un fin de semana o festivo **y** se suele vender más (≥ 15 %) o faltan insumos, avisa qué comprar. |
@@ -64,9 +65,10 @@ app/src/main/java/com/example/hamgurgueseria_monchosos/
 │   ├── pedidos/                # Modelos y PedidosRepository (ventas, pagos, guardar_venta)
 │   ├── pronostico/             # Modelos, proximoEvento/mensajeDeAviso (lógica pura), PronosticoRepository
 │   ├── resumen/                # ResumenRepository (función resumen_mes)
+│   ├── gastos/                 # Gasto, BalanceGastos (cuentas puras) y GastosRepository (tabla gastos + cobrado de resumen_mes)
 │   └── Insumo.kt, InventarioRepository.kt
 └── ui/
-    ├── login/  inicio/ (incl. PronosticoCard)  pedidos/  resumen/  inventario/  menu/
+    ├── login/  inicio/ (incl. PronosticoCard)  pedidos/  resumen/  gastos/  inventario/  menu/
     ├── comun/                  # Aviso de error y actualización periódica
     ├── navegacion/             # Scaffold + barra inferior + NavHost + permiso de notificaciones
     └── theme/
@@ -76,11 +78,11 @@ app/src/main/java/com/example/hamgurgueseria_monchosos/
 
 ### Base de datos (Supabase)
 
-Esquema versionado como migraciones en [`supabase/migrations/`](supabase/README.md) (001 esquema … 007 endurecer acceso, **008 pronóstico**, **009 resumen**, **010 categorías de insumo**). Pruebas en [`supabase/tests/pruebas.sql`](supabase/tests/pruebas.sql) (12 grupos, incluyen RLS y suplantación), que corren en CI.
+Esquema versionado como migraciones en [`supabase/migrations/`](supabase/README.md) (001 esquema … 007 endurecer acceso, **008 pronóstico**, **009 resumen**, **010 categorías de insumo**, **011 auditoría**). Pruebas en [`supabase/tests/pruebas.sql`](supabase/tests/pruebas.sql) (13 grupos, incluyen RLS y suplantación), que corren en CI.
 
 Las reglas de negocio viven en la base de datos: precios congelados por venta, estado pagado/por cobrar según pagos, descuento de inventario por receta (triggers), pedido completo en una transacción (`guardar_venta`), pronóstico y resumen.
 
-Tablas que existen pero la app aún **no** usa: `gastos`, `compras`/`compra_detalle` (actualizan el costo del insumo), `turnos` (corte de caja), `prestamos`/`abonos`, `activos`, `proveedores`.
+Tablas que existen pero la app aún **no** usa: `compras`/`compra_detalle` (actualizan el costo del insumo), `turnos` (corte de caja), `prestamos`/`abonos`, `activos`, `proveedores`.
 
 **Para agregar una sección:** crea `ui/<seccion>/`, súmala al enum `Seccion` y al `NavHost` en [`AppPrincipal.kt`](app/src/main/java/com/example/hamgurgueseria_monchosos/ui/navegacion/AppPrincipal.kt), un repositorio en `data/`, y si hace falta una migración nueva (con RLS `equipo_todo` en tablas nuevas, `REVOKE … FROM anon`, funciones internas en el esquema `interno`, vistas con `security_invoker`) y su grupo en `pruebas.sql`.
 
@@ -102,6 +104,7 @@ Tablas que existen pero la app aún **no** usa: `gastos`, `compras`/`compra_deta
 | Solo HTTPS; sin certificados de usuario | `res/xml/network_security_config.xml` |
 | **RLS** en todas las tablas: solo Google verificado + correo en `usuarios_permitidos` (`es_usuario_permitido()`) | migraciones 002 y 007 |
 | Funciones internas en el esquema `interno` (fuera de `/rpc`) | migración 002 |
+| **Bitácora de auditoría** `interno.bitacora`: cada alta, cambio o baja en las tablas de `public` con usuario, correo, fecha y datos antes/después (solo lo que cambió). La llenan triggers; la app no la ve ni la toca y nadie puede modificarla, borrarla ni vaciarla. Se consulta en el SQL Editor de Supabase. **Tablas nuevas:** `SELECT interno.auditar('tabla');` (la prueba 13 falla si alguna falta) | migración 011 |
 | `allowBackup=false`, `taskAffinity=""` (StrandHogg), `filterTouchesWhenObscured` (tapjacking) | manifiesto, `MainActivity` |
 | R8 en release; secretos solo en `local.properties` o secretos de CI | `app/build.gradle.kts`, `.gitignore` |
 
@@ -124,7 +127,7 @@ Ramas: `francisco` (trabajo) → PR → `develop` → PR → `main`. `main` y `d
 ## 7. Pendientes
 
 1. **Costos reales de insumos** (de `Precio.xlsx`) y **recetas reales**: hoy las recetas son de ejemplo y muchos insumos no tienen costo, así que el pronóstico de compras y la ganancia del Resumen son aproximados.
-2. **Captura de gastos y compras en la app** (las tablas ya existen) para que el Resumen muestre la ganancia completa y dejen el Excel.
+2. **Captura de compras en la app** (la tabla ya existe; los gastos ya se capturan en la sección Gastos).
 3. Más **Excels históricos** organizados por día → importar con el script.
 4. **Llave de release** + SHA-1 en Google Cloud + credenciales en Jenkins → APK firmado y publicado en GitHub Releases (el pipeline ya está listo).
 5. Exigir el check de Jenkins en las reglas de `main`/`develop`.

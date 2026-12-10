@@ -48,6 +48,7 @@ class MainActivity : ComponentActivity() {
                             menu = app.menu,
                             pronostico = app.pronostico,
                             resumen = app.resumen,
+                            gastos = app.gastos,
                             onCerrarSesion = { scope.launch { auth.cerrarSesion() } },
                         )
                     }

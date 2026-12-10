@@ -42,6 +42,10 @@ import com.example.hamgurgueseria_monchosos.auth.ResultadoLogin
 import com.example.hamgurgueseria_monchosos.ui.theme.HamgurgueseriamonchososTheme
 import kotlinx.coroutines.launch
 
+private const val MENSAJE_CANCELADO =
+    "Se canceló el inicio de sesión. Si elegiste una cuenta y aun así no entró, " +
+        "esta versión de la app no está autorizada en Google: instala el APK de la página de descargas."
+
 /** Al iniciar sesión, Supabase cambia el estado de la sesión y MainActivity cambia de pantalla sola. */
 @Composable
 fun LoginScreen(auth: GoogleAuthClient) {
@@ -57,7 +61,10 @@ fun LoginScreen(auth: GoogleAuthClient) {
             error = null
             scope.launch {
                 when (val r = auth.iniciarSesion()) {
-                    ResultadoLogin.Exito, ResultadoLogin.Cancelado -> Unit
+                    ResultadoLogin.Exito -> Unit
+                    // Google también cancela solo, sin decir por qué, cuando la firma del APK
+                    // (SHA-1) no está registrada en Google Cloud: no hay forma de distinguirlo.
+                    ResultadoLogin.Cancelado -> error = MENSAJE_CANCELADO
                     is ResultadoLogin.Error -> error = r.mensaje
                 }
                 cargando = false
